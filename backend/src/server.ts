@@ -30,7 +30,7 @@ mkdir(uploadsDir).catch(() => {}); // Ignore if directory exists
 
 const upload = multer({ dest: uploadsDir });
 
-// Form data endpoint for file upload and question
+// Form data endpoint for single file upload and question
 app.post("/api/upload", upload.single('file'), async (req, res) => {
   const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   
@@ -79,6 +79,89 @@ app.post("/api/upload", upload.single('file'), async (req, res) => {
 
   } catch (error) {
     console.error(`[${requestId}] Error:`, error);
+    res.status(500).json({ error: error instanceof Error ? error.message : 'An unknown error occurred' });
+  }
+});
+
+// Multiple files upload endpoint
+app.post("/api/upload-multiple", upload.array('files', 10), async (req, res) => {
+  const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  
+  try {
+    console.log(`\n[${requestId}] === NEW MULTIPLE FILES UPLOAD REQUEST RECEIVED ===`);
+    
+    if (!req.files || !Array.isArray(req.files) || req.files.length === 0) {
+      return res.status(400).json({
+        error: "At least one file is required"
+      });
+    }
+
+    if (!req.body.question) {
+      return res.status(400).json({
+        error: "Question is required"
+      });
+    }
+
+    const question = req.body.question;
+    console.log(`[${requestId}] Number of files uploaded: ${req.files.length}`);
+    console.log(`[${requestId}] Question: "${question}"`);
+
+    // Process all files and combine their content
+    const documents: string[] = [];
+    const fileNames: string[] = [];
+
+    for (const file of req.files) {
+      console.log(`[${requestId}] Processing file: ${file.originalname}`);
+      const document = await loadDocumentToString(file.path);
+      documents.push(`=== ${file.originalname} ===\n${document}`);
+      fileNames.push(file.originalname);
+    }
+
+    // Combine all documents
+    const combinedDocument = documents.join('\n\n--- END OF DOCUMENT ---\n\n');
+    console.log(`[${requestId}] Total content loaded: ${combinedDocument.length} characters`);
+
+    const modelInfo = getModelInfo();
+    console.log(`[${requestId}] Using model: ${modelInfo.provider}/${modelInfo.model}`);
+
+    const model = createChatModel();
+    const chain = buildQAChain(model);
+
+    console.log(`[${requestId}] Processing with QA chain...`);
+    const result = await chain.invoke({
+      question: question,
+      document: combinedDocument
+    });
+
+    // Clean up all uploaded files
+    for (const file of req.files) {
+      try {
+        await unlink(file.path);
+      } catch (err) {
+        console.error(`[${requestId}] Error cleaning up file ${file.originalname}:`, err);
+      }
+    }
+
+    res.json({
+      result,
+      documents: fileNames,
+      filesProcessed: req.files.length
+    });
+
+  } catch (error) {
+    console.error(`[${requestId}] Error:`, error);
+    
+    // Clean up files in case of error
+    if (req.files && Array.isArray(req.files)) {
+      for (const file of req.files) {
+        try {
+          await unlink(file.path);
+        } catch (err) {
+          // Ignore cleanup errors
+        }
+      }
+    }
+    
     res.status(500).json({ error: error instanceof Error ? error.message : 'An unknown error occurred' });
   }
 });

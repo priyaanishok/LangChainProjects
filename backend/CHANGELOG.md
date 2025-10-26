@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.2.0] - 2025-10-26
+
+### Added
+- Multiple file upload support via `/api/upload-multiple` endpoint
+  - Support for uploading up to 10 files simultaneously
+  - Combines content from all files for comprehensive Q&A
+  - Maintains file separation with clear document markers
+  - Automatic cleanup of all uploaded files
+
+### Improvements
+- Enhanced document processing to handle multiple files
+- Improved error handling for multi-file uploads
+- Better logging for tracking multiple file operations
+
 ## [1.1.0] - 2025-10-26
 
 ### Added

@@ -87,13 +87,37 @@ Request body:
 
 ### 2. Form Data API
 
-#### File Upload Endpoint
+#### Single File Upload Endpoint
 
 \`POST /api/upload\`
 
 Form fields:
 - \`file\`: File attachment (PDF, DOCX, CSV, or text)
 - \`question\`: Question text
+
+Example using curl:
+```bash
+curl -X POST http://localhost:8787/api/upload \
+  -F "file=@document.pdf" \
+  -F "question=What is the main topic?"
+```
+
+#### Multiple Files Upload Endpoint
+
+\`POST /api/upload-multiple\`
+
+Form fields:
+- \`files\`: Multiple file attachments (up to 10 files)
+- \`question\`: Question text
+
+Example using curl:
+```bash
+curl -X POST http://localhost:8787/api/upload-multiple \
+  -F "files=@document1.pdf" \
+  -F "files=@document2.csv" \
+  -F "files=@document3.txt" \
+  -F "question=Summarize information from all documents"
+```
 
 Example using curl:
 ```bash
