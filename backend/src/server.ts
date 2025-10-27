@@ -23,12 +23,26 @@ app.get("/health", (req, res) => {
 import multer from 'multer';
 import { unlink } from 'node:fs/promises';
 import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
 
 // Create uploads directory if it doesn't exist
 const uploadsDir = 'uploads';
 mkdir(uploadsDir).catch(() => {}); // Ignore if directory exists
 
-const upload = multer({ dest: uploadsDir });
+// Configure multer to preserve file extensions
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    // Generate unique filename with original extension
+    const uniqueSuffix = Date.now() + '-' + Math.random().toString(36).substring(7);
+    const ext = path.extname(file.originalname);
+    cb(null, file.fieldname + '-' + uniqueSuffix + ext);
+  }
+});
+
+const upload = multer({ storage });
 
 // Form data endpoint for single file upload and question
 app.post("/api/upload", upload.single('file'), async (req, res) => {
@@ -52,6 +66,16 @@ app.post("/api/upload", upload.single('file'), async (req, res) => {
     // Use the existing document loading logic
     const document = await loadDocumentToString(filePath);
     console.log(`[${requestId}] Document loaded: ${document.length} characters`);
+    
+    // ========== TESTING: Print extracted text before sending to LLM ==========
+    console.log("\n" + "=".repeat(80));
+    console.log("📄 EXTRACTED TEXT BEING SENT TO LLM:");
+    console.log("=".repeat(80));
+    console.log(document);
+    console.log("=".repeat(80));
+    console.log("END OF EXTRACTED TEXT");
+    console.log("=".repeat(80) + "\n");
+    // ========================================================================
 
     const modelInfo = getModelInfo();
     console.log(`[${requestId}] Using model: ${modelInfo.provider}/${modelInfo.model}`);
@@ -109,17 +133,42 @@ app.post("/api/upload-multiple", upload.array('files', 10), async (req, res) => 
     // Process all files and combine their content
     const documents: string[] = [];
     const fileNames: string[] = [];
+    const maxPerFile = Math.floor(15000 / req.files.length); // Distribute space evenly
 
     for (const file of req.files) {
       console.log(`[${requestId}] Processing file: ${file.originalname}`);
       const document = await loadDocumentToString(file.path);
-      documents.push(`=== ${file.originalname} ===\n${document}`);
+      
+      // Truncate each file's content to fit within allocated space
+      let fileContent = document;
+      if (fileContent.length > maxPerFile) {
+        fileContent = fileContent.substring(0, maxPerFile) + "\n[...truncated]";
+      }
+      
+      documents.push(`=== ${file.originalname} ===\n${fileContent}`);
       fileNames.push(file.originalname);
     }
 
-    // Combine all documents
-    const combinedDocument = documents.join('\n\n--- END OF DOCUMENT ---\n\n');
+    // Combine all documents with length check
+    let combinedDocument = documents.join('\n\n--- END OF DOCUMENT ---\n\n');
+    const maxLength = 15000; // Reduced to fit within Groq's 6000 token limit
+    
+    if (combinedDocument.length > maxLength) {
+      console.warn(`[${requestId}] Combined content too long (${combinedDocument.length} chars), truncating to ${maxLength}`);
+      combinedDocument = combinedDocument.substring(0, maxLength) + "\n\n[... Content truncated due to length ...]";
+    }
+    
     console.log(`[${requestId}] Total content loaded: ${combinedDocument.length} characters`);
+    
+    // ========== TESTING: Print extracted text before sending to LLM ==========
+    console.log("\n" + "=".repeat(80));
+    console.log("📄 EXTRACTED TEXT BEING SENT TO LLM:");
+    console.log("=".repeat(80));
+    console.log(combinedDocument);
+    console.log("=".repeat(80));
+    console.log("END OF EXTRACTED TEXT");
+    console.log("=".repeat(80) + "\n");
+    // ========================================================================
 
     const modelInfo = getModelInfo();
     console.log(`[${requestId}] Using model: ${modelInfo.provider}/${modelInfo.model}`);

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QA Bot - Document Question Answering</title>
+    <!-- Markdown parser for beautiful formatting -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 25px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: #f8f9ff;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            color: #667eea;
+            font-size: 1.2em;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-list {
+            margin: 20px 0;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .file-item:hover {
+            background: #f0f2ff;
+        }
+
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex: 1;
+        }
+
+        .file-icon {
+            font-size: 1.5em;
+        }
+
+        .file-details {
+            flex: 1;
+        }
+
+        .file-name {
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .file-size {
+            color: #999;
+            font-size: 0.85em;
+        }
+
+        .remove-btn {
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.3s ease;
+        }
+
+        .remove-btn:hover {
+            background: #ff3838;
+            transform: scale(1.05);
+        }
+
+        .question-section {
+            margin: 25px 0;
+        }
+
+        label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            transition: all 0.3s ease;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.2em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .submit-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .submit-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result-section {
+            display: none;
+            margin-top: 30px;
+            padding: 25px;
+            background: #f8f9ff;
+            border-radius: 15px;
+            border-left: 5px solid #667eea;
+        }
+
+        .result-section.active {
+            display: block;
+        }
+
+        .result-title {
+            color: #667eea;
+            font-size: 1.3em;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .result-content {
+            color: #333;
+            line-height: 1.8;
+            font-size: 1.05em;
+        }
+
+        /* Markdown content styling */
+        .result-content h1, .result-content h2 {
+            color: #667eea;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+
+        .result-content h1 {
+            font-size: 1.8em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 5px;
+        }
+
+        .result-content h2 {
+            font-size: 1.5em;
+        }
+
+        .result-content h3 {
+            color: #764ba2;
+            font-size: 1.3em;
+            margin-top: 15px;
+            margin-bottom: 8px;
+        }
+
+        .result-content ul, .result-content ol {
+            margin-left: 25px;
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+        .result-content li {
+            margin-bottom: 5px;
+        }
+
+        .result-content strong {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .result-content p {
+            margin-bottom: 12px;
+        }
+
+        .result-content hr {
+            border: none;
+            border-top: 2px solid #e0e0e0;
+            margin: 20px 0;
+        }
+
+        .result-content code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95em;
+        }
+
+        .result-content pre {
+            background: #f4f4f4;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+
+        .result-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 15px 0;
+        }
+
+        .result-content table th,
+        .result-content table td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        .result-content table th {
+            background-color: #667eea;
+            color: white;
+            font-weight: 600;
+        }
+
+        .result-content table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        .result-content blockquote {
+            border-left: 4px solid #667eea;
+            padding-left: 15px;
+            margin: 15px 0;
+            color: #666;
+            font-style: italic;
+        }
+
+        .error {
+            background: #ffe0e0;
+            border-left-color: #ff4757;
+        }
+
+        .error .result-title {
+            color: #ff4757;
+        }
+
+        .files-processed {
+            color: #999;
+            font-size: 0.9em;
+            margin-top: 10px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 QA Bot</h1>
+        <p class="subtitle">Upload documents and ask questions to get instant answers</p>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📁</div>
+            <div class="upload-text">Click to upload or drag and drop files</div>
+            <div class="upload-hint">Supports PDF, DOCX, CSV, JSON, Text, Code, and Image files (Max 10 files)</div>
+            <input type="file" id="fileInput" multiple accept=".pdf,.docx,.csv,.txt,.json,.md,.log,.xml,.html,.css,.js,.ts,.py,.java,.c,.cpp,.jpg,.jpeg,.png,.gif,.bmp,.webp">
+        </div>
+
+        <div class="file-list" id="fileList"></div>
+
+        <div class="question-section">
+            <label for="question">Your Question:</label>
+            <textarea 
+                id="question" 
+                rows="4" 
+                placeholder="Ask a question about your documents..."
+            ></textarea>
+        </div>
+
+        <button class="submit-btn" id="submitBtn" onclick="submitQuestion()">
+            Ask Question
+        </button>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Processing your question...</p>
+        </div>
+
+        <div class="result-section" id="resultSection">
+            <div class="result-title">Answer:</div>
+            <div class="result-content" id="resultContent"></div>
+            <div class="files-processed" id="filesProcessed"></div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFiles = [];
+        const maxFiles = 10;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const submitBtn = document.getElementById('submitBtn');
+        const loading = document.getElementById('loading');
+        const resultSection = document.getElementById('resultSection');
+        const resultContent = document.getElementById('resultContent');
+        const filesProcessed = document.getElementById('filesProcessed');
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        function handleFiles(files) {
+            const filesArray = Array.from(files);
+            
+            if (selectedFiles.length + filesArray.length > maxFiles) {
+                alert(`You can only upload up to ${maxFiles} files`);
+                return;
+            }
+
+            filesArray.forEach(file => {
+                if (!selectedFiles.find(f => f.name === file.name)) {
+                    selectedFiles.push(file);
+                }
+            });
+
+            updateFileList();
+            updateSubmitButton();
+        }
+
+        function updateFileList() {
+            if (selectedFiles.length === 0) {
+                fileList.innerHTML = '';
+                return;
+            }
+
+            fileList.innerHTML = selectedFiles.map((file, index) => `
+                <div class="file-item">
+                    <div class="file-info">
+                        <div class="file-icon">${getFileIcon(file.name)}</div>
+                        <div class="file-details">
+                            <div class="file-name">${file.name}</div>
+                            <div class="file-size">${formatFileSize(file.size)}</div>
+                        </div>
+                    </div>
+                    <button class="remove-btn" onclick="removeFile(${index})">Remove</button>
+                </div>
+            `).join('');
+        }
+
+        function removeFile(index) {
+            selectedFiles.splice(index, 1);
+            updateFileList();
+            updateSubmitButton();
+        }
+
+        function getFileIcon(filename) {
+            const ext = filename.split('.').pop().toLowerCase();
+            const icons = {
+                // Documents
+                'pdf': '📄',
+                'docx': '📝',
+                'doc': '�',
+                'txt': '📃',
+                'md': '📝',
+                'log': '📋',
+                
+                // Data files
+                'csv': '📊',
+                'json': '📊',
+                'xml': '📊',
+                
+                // Images
+                'jpg': '🖼️',
+                'jpeg': '🖼️',
+                'png': '🖼️',
+                'gif': '🖼️',
+                'bmp': '🖼️',
+                'webp': '🖼️',
+                
+                // Code files
+                'js': '💻',
+                'ts': '💻',
+                'py': '🐍',
+                'java': '☕',
+                'c': '💻',
+                'cpp': '💻',
+                'html': '🌐',
+                'css': '🎨'
+            };
+            return icons[ext] || '📎';
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        function updateSubmitButton() {
+            const question = document.getElementById('question').value.trim();
+            submitBtn.disabled = selectedFiles.length === 0 || question === '';
+        }
+
+        document.getElementById('question').addEventListener('input', updateSubmitButton);
+
+        async function submitQuestion() {
+            const question = document.getElementById('question').value.trim();
+
+            if (selectedFiles.length === 0 || !question) {
+                alert('Please upload at least one file and enter a question');
+                return;
+            }
+
+            // Hide previous results
+            resultSection.classList.remove('active');
+            resultSection.classList.remove('error');
+
+            // Show loading
+            loading.classList.add('active');
+            submitBtn.disabled = true;
+
+            try {
+                const formData = new FormData();
+                
+                // Add all files
+                selectedFiles.forEach(file => {
+                    formData.append('files', file);
+                });
+                
+                // Add question
+                formData.append('question', question);
+
+                // Choose endpoint based on number of files
+                const endpoint = selectedFiles.length === 1 
+                    ? 'http://localhost:9999/api/upload'
+                    : 'http://localhost:9999/api/upload-multiple';
+
+                // If single file, use 'file' instead of 'files'
+                if (selectedFiles.length === 1) {
+                    const singleFormData = new FormData();
+                    singleFormData.append('file', selectedFiles[0]);
+                    singleFormData.append('question', question);
+                    
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        body: singleFormData
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    displayResult(result);
+                } else {
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    displayResult(result);
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                let errorMessage = 'An error occurred while processing your request.';
+                
+                if (error.message.includes('Failed to fetch')) {
+                    errorMessage = 'Cannot connect to the server. Please make sure the backend is running on http://localhost:9999';
+                } else if (error.message.includes('500')) {
+                    errorMessage = 'Server error occurred. Please check the backend logs for details.';
+                } else {
+                    errorMessage = error.message;
+                }
+                
+                displayError(errorMessage);
+            } finally {
+                loading.classList.remove('active');
+                submitBtn.disabled = false;
+            }
+        }
+
+        function displayResult(result) {
+            resultSection.classList.add('active');
+            resultSection.classList.remove('error');
+            
+            let resultText = result.result;
+            
+            // Check if content was truncated
+            if (resultText.includes('[... Content truncated due to length ...]')) {
+                resultText += '\n\n⚠️ Note: The document(s) were too long and have been truncated. For best results, try uploading smaller files or asking more specific questions.';
+            }
+            
+            // Render Markdown to HTML
+            resultContent.innerHTML = marked.parse(resultText);
+            
+            if (result.filesProcessed) {
+                filesProcessed.textContent = `Processed ${result.filesProcessed} file(s): ${result.documents.join(', ')}`;
+            } else if (result.document) {
+                filesProcessed.textContent = `Processed file: ${result.document}`;
+            }
+        }
+
+        function displayError(message) {
+            resultSection.classList.add('active');
+            resultSection.classList.add('error');
+            resultContent.textContent = `Error: ${message}`;
+            filesProcessed.textContent = '';
+        }
+
+        // Initialize
+        updateSubmitButton();
+    </script>
+</body>
+</html>

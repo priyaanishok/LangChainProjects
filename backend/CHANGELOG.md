@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.3.1] - 2025-10-26
+
+### Fixed
+- Improved PDF text extraction with better content cleaning
+- Fixed binary data appearing in PDF output
+- Better handling of whitespace and formatting in PDFs
+
+### Added
+- Image file support in UI (JPG, PNG, GIF, BMP, WEBP)
+- Better logging for document processing
+
+## [1.3.0] - 2025-10-26
+
+### Added
+- Modern web UI for multiple file uploads and Q&A
+- Drag and drop file upload interface
+- Real-time file preview and management
+- Improved error handling and user feedback
+
+### Fixed
+- Document length truncation to prevent token limit errors
+- Automatic content truncation for documents exceeding 30,000 characters
+- Better error messages for connection and server issues
+
+### Improvements
+- Enhanced UI with gradient design and animations
+- Loading states and progress indicators
+- Client-side validation before submission
+
 ## [1.2.0] - 2025-10-26
 
 ### Added
